@@ -484,7 +484,7 @@ end
 end
 
 using QuadGK: Segment
-@testset "Segment" begin
+@testset "Segment comparison" begin
     s1 = Segment(0.0, 1.0, 2.0, 3.0)
     s2 = Segment(-0.0, 1.0, 2.0, 3.0)
     @test s1 == s2
