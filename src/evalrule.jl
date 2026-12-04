@@ -17,6 +17,18 @@ Segment(a::Number, b::Number) = Segment(promote(a, b)..., nothing, nothing)
 function evalrule(f::F, a,b, x,w,wg, nrm) where {F}
     # Ik and Ig are integrals via Kronrod and Gauss rules, respectively
     s = convert(eltype(x), 0.5) * (b-a)
+    if iszero(s)
+        # zero-length segment (a == b): the integral is zero.  Evaluate f only once,
+        # to get the type of the result (issue #126).  If f is singular at a, Inf*0
+        # gives NaN, so only then use zero(...), which integrands need not implement.
+        I_s = f(a + s) * (w[end] * s)
+        E = nrm(I_s)
+        if isnan(E) || isinf(E)
+            I_s = zero(I_s)
+            E = nrm(I_s)
+        end
+        return Segment(oftype(s, a), oftype(s, b), I_s, E)
+    end
     n1 = 1 - (length(x) & 1) # 0 if even order, 1 if odd order
     if n1 == 0 # even: Gauss rule does not include x == 0
         Ik = f(a + s) * w[end]
@@ -56,6 +68,12 @@ function evalrule(f::InplaceIntegrand{F}, a,b, x,w,wg, nrm) where {F}
     n1 = 1 - (length(x) & 1) # 0 if even order, 1 if odd order
     fg, fk, Ig, Ik = f.fg, f.fk, f.Ig, f.Ik # pre-allocated temporary arrays
     f.f!(f.fx, a + s)
+    if iszero(s) # zero-length segment: exactly zero, as in evalrule above (issue #126)
+        Ik .= zero.(f.fx)
+        Ik_s = Ik * s
+        f.Idiff .= Ik_s
+        return Segment(oftype(s, a), oftype(s, b), Ik_s, nrm(f.Idiff))
+    end
     if n1 == 0 # even: Gauss rule does not include x == 0
         Ik .= f.fx .* w[end]
         Ig .= zero.(Ik)

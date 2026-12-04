@@ -39,6 +39,15 @@ function batchevalrule(fx::AbstractVector{T}, a,b, x,w,wg, nrm) where {T}
     n = 2l - 1 # number of Kronrod points
     n1 = 1 - (l & 1) # 0 if even order, 1 if odd order
     s = convert(eltype(x), 0.5) * (b-a)
+    if iszero(s) # zero-length segment: zero integral, as in evalrule (issue #126)
+        Ik_s = fx[l] * (w[end] * s)
+        E = nrm(Ik_s)
+        if isnan(E) || isinf(E)
+            Ik_s = zero(Ik_s)
+            E = nrm(Ik_s)
+        end
+        return Segment(oftype(s, a), oftype(s, b), Ik_s, E)
+    end
     if n1 == 0 # even: Gauss rule does not include x == 0
         Ik = fx[l] * w[end]
         Ig = zero(Ik)
