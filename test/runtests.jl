@@ -30,6 +30,31 @@ using QuadGK, LinearAlgebra, Test
     # empty or nearly empty intervals (issue #97)
     @test quadgk(x -> 1, 0,0) == quadgk(x -> 1, 0,0,0) == (0.0,0.0)
     @test quadgk(x -> 1, 1,nextfloat(1.0)) == (eps(),0.0)
+
+    # zero-length segments: f is evaluated only once, and the integral is exactly
+    # zero even if f is singular at that point (issue #126)
+    @test quadgk_count(x -> x, 0,0) == (0.0, 0.0, 1)
+    @test quadgk_count(x -> x, 0,0,1)[3] == 16
+    @test quadgk(x -> 1/sqrt(x), 0,0) == (0.0,0.0)
+    @test quadgk(log, 0,0) == (0.0,0.0)
+    @test quadgk(log, 0,0,1)[1] ≈ -1
+    @test quadgk!((r,x) -> r[1] = 1/sqrt(x), [0.0], 0,0) == ([0.0], 0.0)
+    @test quadgk(BatchIntegrand{Float64}((y,x) -> y .= 1 ./ sqrt.(x)), 0,0) == (0.0,0.0)
+end
+
+# an integrand type with +, -, * and norm, but no `zero` method (like ClosureVector
+# in QuadGKEnzymeExt): zero-length segments must not require `zero` (issue #126)
+struct NoZeroVec
+    v::Float64
+end
+Base.:+(a::NoZeroVec, b::NoZeroVec) = NoZeroVec(a.v + b.v)
+Base.:-(a::NoZeroVec, b::NoZeroVec) = NoZeroVec(a.v - b.v)
+Base.:*(a::NoZeroVec, b::Real) = NoZeroVec(a.v * b)
+Base.:*(b::Real, a::NoZeroVec) = a * b
+LinearAlgebra.norm(a::NoZeroVec) = abs(a.v)
+@testset "zero-length segment, no zero method" begin
+    @test quadgk(x -> NoZeroVec(x), 0,0,1)[1].v ≈ 0.5
+    @test quadgk(BatchIntegrand((y,x) -> y .= NoZeroVec.(x), NoZeroVec[], Float64[]), 0.0,0.0,1.0)[1].v ≈ 0.5
 end
 
 module Test19626
