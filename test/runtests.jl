@@ -482,3 +482,12 @@ end
         # @test dx ≈ [(0.3 * cos(0.3) - sin(0.3))/(0.3*0.3), (0.7 * cos(0.7) - sin(0.7))/(0.7*0.7)]
     end
 end
+
+using QuadGK: Segment
+@testset "Segment comparison" begin
+    s1 = Segment(0.0, 1.0, 2.0, 3.0)
+    s2 = Segment(-0.0, 1.0, 2.0, 3.0)
+    @test s1 == s2
+    @test !isequal(s1, s2) && isequal(s2, s2)
+    @test hash(s1) != hash(s2)
+end
