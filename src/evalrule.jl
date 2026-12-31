@@ -19,6 +19,10 @@ Segment(a::Number, b::Number) = Segment(promote(a, b)..., nothing, nothing)
 function evalrule(f::F, a,b, x,w,wg, nrm) where {F}
     # Ik and Ig are integrals via Kronrod and Gauss rules, respectively
     s = convert(eltype(x), 0.5) * (b-a)
+    if iszero(s) # zero-width segment: no need to evaluate the rule
+        I_s = f(a + s) * (w[end] * s) # zero of the correct type
+        return Segment(oftype(s, a), oftype(s, b), I_s, nrm(I_s))
+    end
     n1 = 1 - (length(x) & 1) # 0 if even order, 1 if odd order
     if n1 == 0 # even: Gauss rule does not include x == 0
         Ik = f(a + s) * w[end]
@@ -55,6 +59,11 @@ end
 function evalrule(f::InplaceIntegrand{F}, a,b, x,w,wg, nrm) where {F}
     # Ik and Ig are integrals via Kronrod and Gauss rules, respectively
     s = convert(eltype(x), 0.5) * (b-a)
+    if iszero(s) # zero-width segment: no need to evaluate the rule
+        f.f!(f.fx, a + s)
+        I_s = f.fx * (w[end] * s) # zero of the correct type
+        return Segment(oftype(s, a), oftype(s, b), I_s, nrm(I_s))
+    end
     n1 = 1 - (length(x) & 1) # 0 if even order, 1 if odd order
     fg, fk, Ig, Ik = f.fg, f.fk, f.Ig, f.Ik # pre-allocated temporary arrays
     f.f!(f.fx, a + s)
