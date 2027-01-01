@@ -318,6 +318,15 @@ end
     @test count == 1905
     @test sprint(io -> quadgk_print(io, x -> x^2, 0, 1, order=2), context=:compact=>true) ==
         "f(0.5) = 0.25\nf(0.211325) = 0.0446582\nf(0.788675) = 0.622008\nf(0.03709) = 0.00137566\nf(0.96291) = 0.927196\n"
+
+    # a zero-width segment evaluates the integrand once, to fix the return type,
+    # instead of running the whole quadrature rule over it
+    @test quadgk_count(x -> x, 0, 0) == (0.0, 0.0, 1)
+    @test quadgk_count(x -> x, 0, 0, 1) == (0.5, 0.0, 16)
+    @test quadgk_count(x -> [x, x^2], 1, 1) == ([0.0, 0.0], 0.0, 1)
+    n = Ref(0)
+    @test quadgk!((r, x) -> (n[] += 1; r[1] = x), [0.0], 1, 1) == ([0.0], 0.0)
+    @test n[] == 1 # the in-place method also evaluates a zero-width segment once
 end
 
 @testset "batch" begin
